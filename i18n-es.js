@@ -144,8 +144,8 @@ window.CE_ES = {
     'Free cancellation up to 48 hours before pickup.': 'Cancelación gratis hasta 48 horas antes de la recogida.', 'Get my price': 'Ver mi precio',
     'Inside the cabin.': 'Dentro de la cabina.',
     "Leather captain's chairs in the second row, rear climate controls with USB-C at your seat, and space to work or rest on the way.": 'Asientos capitán de cuero en la segunda fila, clima trasero con USB-C en tu asiento y espacio para trabajar o descansar en el camino.',
-    "Second row · captain's chairs": 'Segunda fila · asientos capitán', 'Evening pickups': 'Recogidas de noche', 'Front cabin': 'Cabina delantera',
-    'Rear climate · USB‑C': 'Clima trasero · USB‑C', 'After dark': 'De noche',
+    "Second row · captain's chairs": 'Segunda fila · asientos capitán', 'Space to work or rest': 'Espacio para trabajar o descansar', 'Front cabin': 'Cabina delantera',
+    'Luggage · rear cargo': 'Equipaje · maletero', 'Bottled water onboard': 'Agua a bordo',
     'On the road': 'En la carretera', 'Smooth on': 'Suave en', 'every mile.': 'cada milla.',
     /* chauffeur + team */
     'Your chauffeur': 'Tu chofer', 'Chauffeur pass': 'Credencial de chofer', 'Name': 'Nombre', 'Role': 'Cargo', 'Founder · CEO · Chauffeur': 'Fundador · CEO · Chofer',
