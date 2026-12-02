@@ -1084,6 +1084,50 @@ $('#heatKey').addEventListener('click', function () { var on = this.getAttribute
 /* quote requests go straight to Marco's inbox through FormSubmit (no app or login needed on the client side) */
 function gcEvent(p, title) { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: p, title: title, event: true }); } catch (e) {} }
 var FORM = String(window.CE_FORM_ENDPOINT || ('https://formsubmit.co/ajax/' + EMAIL));
+/* La solicitud se guarda primero en nuestra base. El correo es solo el aviso:
+   si el correo falla, la solicitud NO se pierde. */
+var SB_URL = 'https://lqeulxlxcbvkvkjozujf.supabase.co';
+var SB_KEY = 'sb_publishable_vvjypcxf4-rvnWco3zDKIQ_Knb9z8_S';
+function cut(v, n) { v = (v == null ? '' : String(v)).trim(); return v ? v.slice(0, n) : null; }
+
+/* FormSubmit responde 200 con success:"true" aunque solo haya encolado un correo de
+   confirmacion, asi que un 200 NO prueba entrega. Si el mensaje habla de confirmar,
+   activar o verificar, se cuenta como NO enviado. Nunca rechaza: el correo es secundario. */
+function sendMail(data) {
+  return fetch(FORM, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
+    .then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || String(j.success) === 'false') return false;
+        if (/confirm|activat|verify/i.test(String(j.message || ''))) return false;
+        return true;
+      });
+    })
+    .catch(function () { return postForm(data).then(function () { return true; }, function () { return false; }); });
+}
+
+/* Prefer: return=minimal es obligatorio — anon puede INSERT pero no SELECT, asi que
+   pedir la fila de vuelta daria permiso denegado. */
+function saveQuote(P2, mailed) {
+  var row = {
+    ref: cut(P2.no, 40), name: cut(val('in-name'), 200), email: cut(val('in-email'), 200),
+    phone: cut(val('in-phone'), 60), service: cut(svcLabel(), 80),
+    pickup: cut(S.A && S.A.name, 400),
+    stop: S.stopOn && S.S ? cut(S.S.name, 400) : null,
+    dropoff: S.B ? cut(S.B.name, 400) : null,
+    trip_at: cut(fmtDate(val('in-date')) + ' · ' + fmtT(val('in-time')), 200),
+    return_at: S.mode === 'round' ? cut(fmtDate(val('in-rdate')) + ' · ' + fmtT(val('in-rtime')), 200) : null,
+    pax: S.pax, bags: S.bags, flight: cut(val('in-flight'), 80),
+    total: cut(P2.total, 40), gratuity: cut(P2.tip, 40), breakdown: cut(P2.lines, 4000),
+    notes: cut(val('in-notes'), 4000), page: cut(location.href.split('#')[0], 500),
+    emailed: !!mailed
+  };
+  return fetch(SB_URL + '/rest/v1/quote_requests', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, Prefer: 'return=minimal' },
+    body: JSON.stringify(row)
+  }).then(function (r) { return r.ok; }).catch(function () { return false; });
+}
+
 $('#q-send').addEventListener('click', function () {
   var btn = this, st = $('#q-stat'), P2 = S.payload;
   if (!P2 || S.sent) return;
@@ -1099,22 +1143,20 @@ $('#q-send').addEventListener('click', function () {
     Passengers: String(S.pax), Bags: String(S.bags), Flight: val('in-flight') || '—',
     'Estimated total': P2.total, Gratuity: P2.tip, Breakdown: P2.lines, Notes: val('in-notes') || '—', Page: location.href.split('#')[0]
   };
-  fetch(FORM, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
-    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || String(j.success) === 'false') throw new Error(j.message || r.status); return j; }); })
-    .then(function () {
-      S.sent = true; btn.textContent = 'Sent ✓'; gcEvent('quote-sent', 'Quote sent');
-      st.className = 'qstat on ok'; st.textContent = 'Sent. Our team has your quote ' + P2.no + ' and will confirm by email at ' + val('in-email') + '. No payment until then.';
-    })
-    .catch(function (err) {
-      try { console.warn('[CE] quick send failed, trying the form route:', err && err.message); } catch (e) {}
-      postForm(data).then(function () {
-        S.sent = true; btn.textContent = 'Sent ✓'; gcEvent('quote-sent', 'Quote sent');
-        st.className = 'qstat on ok'; st.textContent = 'Sent. Our team has your quote ' + P2.no + ' and will confirm by email at ' + val('in-email') + '. No payment until then.';
-      }, function () {
+  sendMail(data).then(function (mailed) {
+    return saveQuote(P2, mailed).then(function (saved) {
+      if (!saved && !mailed) {
+        try { console.warn('[CE] la solicitud no se guardo ni se envio'); } catch (e) {}
         btn.disabled = false; btn.textContent = 'Try again';
-        st.className = 'qstat on bad'; st.innerHTML = 'We could not send it from here. <a href="' + $('#q-mail').getAttribute('href').replace(/"/g, '&quot;') + '">Send it from your email app</a> or write to ' + EMAIL + '.';
-      });
+        st.className = 'qstat on bad';
+        st.innerHTML = 'We could not send it from here. <a href="' + $('#q-mail').getAttribute('href').replace(/"/g, '&quot;') + '">Send it from your email app</a> or write to ' + EMAIL + '.';
+        return;
+      }
+      S.sent = true; btn.textContent = 'Sent ✓'; gcEvent('quote-sent', 'Quote sent');
+      st.className = 'qstat on ok';
+      st.textContent = 'Sent. Our team has your quote ' + P2.no + ' and will confirm by email at ' + val('in-email') + '. No payment until then.';
     });
+  });
 });
 /* second route: a normal form post into a hidden frame; FormSubmit sends the browser back to /quote/sent.html, which tells this page it arrived */
 function postForm(data) {
