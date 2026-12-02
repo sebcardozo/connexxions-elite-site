@@ -583,7 +583,8 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--mut
 <script>
 (function () {
 'use strict';
-var EMAIL = 'marco@connexxionselite.com';
+var EMAIL = 'marco@connexxionselite.com';   /* destinatario y el que ve el cliente */
+var CC    = 'sebastian@connexxionselite.com'; /* copia interna; no se muestra al cliente */
 var TOKEN = String(window.CE_MAPBOX_TOKEN || '').trim();
 var HAS_MB = /^pk\./.test(TOKEN) && !!window.mapboxgl;
 var API = 'https://api.mapbox.com';
@@ -1090,7 +1091,7 @@ $('#q-send').addEventListener('click', function () {
   btn.disabled = true; btn.textContent = 'Sending…';
   var data = {
     _subject: 'Quote request ' + P2.no + ' · ' + val('in-name') + ' · ' + P2.total,
-    _template: 'box', _captcha: 'false', _replyto: val('in-email'),
+    _template: 'box', _captcha: 'false', _replyto: val('in-email'), _cc: CC,
     Quote: P2.no, Name: val('in-name'), Email: val('in-email'), Mobile: val('in-phone') || '—',
     Service: svcLabel(), Pickup: S.A.name + ' · ' + fmtDate(val('in-date')) + ' · ' + fmtT(val('in-time')),
     Stop: S.stopOn && S.S ? S.S.name : '—', Dropoff: S.B ? S.B.name : 'As directed',
