@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /despacho/
+
+Sitemap: https://connexxionselite.com/sitemap.xml
