@@ -1143,20 +1143,45 @@ $('#q-send').addEventListener('click', function () {
     Passengers: String(S.pax), Bags: String(S.bags), Flight: val('in-flight') || '—',
     'Estimated total': P2.total, Gratuity: P2.tip, Breakdown: P2.lines, Notes: val('in-notes') || '—', Page: location.href.split('#')[0]
   };
-  sendMail(data).then(function (mailed) {
-    return saveQuote(P2, mailed).then(function (saved) {
-      if (!saved && !mailed) {
-        try { console.warn('[CE] la solicitud no se guardo ni se envio'); } catch (e) {}
-        btn.disabled = false; btn.textContent = 'Try again';
-        st.className = 'qstat on bad';
-        st.innerHTML = 'We could not send it from here. <a href="' + $('#q-mail').getAttribute('href').replace(/"/g, '&quot;') + '">Send it from your email app</a> or write to ' + EMAIL + '.';
-        return;
-      }
-      S.sent = true; btn.textContent = 'Sent ✓'; gcEvent('quote-sent', 'Quote sent');
-      st.className = 'qstat on ok';
-      st.textContent = 'Sent. Our team has your quote ' + P2.no + ' and will confirm by email at ' + val('in-email') + '. No payment until then.';
-    });
-  });
+  function ok() {
+    if (S.sent) return;
+    S.sent = true; btn.textContent = 'Sent ✓'; gcEvent('quote-sent', 'Quote sent');
+    st.className = 'qstat on ok';
+    st.textContent = 'Sent. Our team has your quote ' + P2.no + ' and will confirm by email at ' + val('in-email') + '. No payment until then.';
+  }
+  function fail() {
+    if (S.sent) return;
+    try { console.warn('[CE] la solicitud no se guardo ni se envio'); } catch (e) {}
+    btn.disabled = false; btn.textContent = 'Try again';
+    st.className = 'qstat on bad';
+    st.innerHTML = 'We could not send it from here. <a href="' + $('#q-mail').getAttribute('href').replace(/"/g, '&quot;') + '">Send it from your email app</a> or write to ' + EMAIL + '.';
+  }
+
+  /* EL GUARDADO NO PUEDE ESPERAR AL CORREO. Medido el 8 dic 2026: FormSubmit
+     tardo mas de 30 s en responder, y como el guardado colgaba de el, el boton
+     se quedaba en "Sending…" todo ese rato. Si el cliente cierra la pestana ahi,
+     la solicitud se pierde entera — justo lo que esta tabla venia a evitar.
+     Ahora el correo tiene un tope de MAIL_WAIT y despues se guarda igual; la
+     peticion de correo sigue por su cuenta.
+     Consecuencia a tener presente: `emailed` significa "el correo se confirmo
+     dentro de los primeros MAIL_WAIT ms", no "el correo nunca salio". Un correo
+     que responde despues del tope deja la fila en emailed=false, y `anon` no
+     tiene UPDATE para corregirla. */
+  var MAIL_WAIT = 3500;
+  var mailP = sendMail(data);
+  var capped = Promise.race([
+    mailP,
+    new Promise(function (r) { setTimeout(function () { r(null); }, MAIL_WAIT); })
+  ]);
+
+  capped
+    .then(function (m) { return saveQuote(P2, m === true); })
+    .then(function (saved) {
+      if (saved) { ok(); return; }
+      /* la base fallo: el correo pasa a ser la unica copia, se le da su tiempo */
+      return mailP.then(function (mailed) { if (mailed) ok(); else fail(); });
+    })
+    .catch(function () { fail(); });
 });
 /* second route: a normal form post into a hidden frame; FormSubmit sends the browser back to /quote/sent.html, which tells this page it arrived */
 function postForm(data) {
